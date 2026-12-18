@@ -90,8 +90,9 @@ temporary working directory. **Do not commit it** — it is regenerated every ru
 - Use [references/example_sla_check.py](references/example_sla_check.py) as the
   structural template. Keep its command-line interface, input parsing, output
   writing, the `has_parent` offline shortcut, the case-insensitive label-group
-  matching helpers, and its error handling (aborting on authenticated HTTP
-  `401`/`403` while degrading gracefully on per-issue transient errors).
+  matching helpers, and its error handling (retrying HTTP `429` / rate-limit
+  `403` with backoff, aborting on genuine authenticated HTTP `401`/`403`
+  credential errors, and degrading gracefully on per-issue transient errors).
 - Replace **only** the policy logic in `evaluate()` with exactly what the target
   repository's `.github/sla.md` specifies.
 - The script MUST conform to [references/IO_CONTRACT.md](references/IO_CONTRACT.md):
@@ -169,10 +170,11 @@ python <tmp>/sla_check.py --input issues.json --output scored.json
 array with `sla_status` / `days_open` / `sla_details` added. The output feeds
 directly into downstream steps (e.g. notifying assignees of `VIOLATION` issues).
 For SLA evaluation at scale the script needs a `GH_TOKEN` / `GITHUB_TOKEN` to
-resolve parent links via the GitHub API; except for authenticated HTTP `401` /
-`403` authentication or authorization failures (which MUST abort with a non-zero
-exit code), a single per-issue transient API failure degrades gracefully for
-that issue rather than aborting the run.
+resolve parent links via the GitHub API; rate-limit responses (`429` or
+rate-limit `403`) are retried with backoff, genuine authenticated HTTP `401` /
+non-rate-limit `403` authentication or authorization failures MUST abort with a
+non-zero exit code, and any other single per-issue transient API failure
+degrades gracefully for that issue rather than aborting the run.
 
 ## Default SLA Strategy
 
@@ -218,7 +220,8 @@ Headers:
 
 - HTTP `200` → parent exists.
 - HTTP `404` → no parent.
-- HTTP `401` or `403` when a token is configured → abort with a non-zero exit code so expired or unauthorized credentials never produce false SLA violation reports.
+- HTTP `429`, or HTTP `403` indicating rate limiting (`Retry-After`, `X-RateLimit-Remaining: 0`, or `"rate limit"` in the response body) → retry with backoff; if retries are exhausted, degrade gracefully as "no parent" without crashing.
+- HTTP `401` or non-rate-limit HTTP `403` when a token is configured → abort with a non-zero exit code so expired or unauthorized credentials never produce false SLA violation reports.
 - Any other per-issue transient error → treat as "no parent" without crashing.
 
 A reference helper for ad-hoc checks is available at

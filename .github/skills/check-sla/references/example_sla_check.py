@@ -25,6 +25,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -60,29 +61,81 @@ def days_open(created_at: str) -> int:
     return (datetime.now(timezone.utc) - created).days
 
 
+def _header(headers: object, name: str) -> str | None:
+    if not headers or not hasattr(headers, "items"):
+        return None
+    target = name.lower()
+    for key, value in headers.items():
+        if key.lower() == target:
+            return str(value)
+    return None
+
+
+def _rate_limit_delay(
+    exc: urllib.error.HTTPError, body: str, attempt: int
+) -> float | None:
+    """Return backoff seconds if exc is a GitHub rate-limit response, else None."""
+    retry_after = _header(exc.headers, "Retry-After")
+    remaining = _header(exc.headers, "X-RateLimit-Remaining")
+    reset_at = _header(exc.headers, "X-RateLimit-Reset")
+    is_rate_limited = exc.code == 429 or (
+        exc.code == 403
+        and (
+            retry_after is not None
+            or remaining == "0"
+            or "rate limit" in body.lower()
+        )
+    )
+    if not is_rate_limited:
+        return None
+    if retry_after is not None:
+        try:
+            return min(max(float(retry_after), 1.0), 60.0)
+        except ValueError:
+            pass
+    if remaining == "0" and reset_at is not None:
+        try:
+            return min(max(float(reset_at) - time.time(), 1.0), 60.0)
+        except ValueError:
+            pass
+    return float(2 ** attempt * 5)
+
+
 def fetch_has_parent(repo: str, issue_number: int, token: str | None) -> bool:
     """Return True if the issue has a parent via GitHub's sub-issues API."""
     url = f"{API}/repos/{repo}/issues/{issue_number}/parent"
-    req = urllib.request.Request(url)
-    req.add_header("Accept", "application/vnd.github+json")
-    req.add_header("X-GitHub-Api-Version", "2022-11-28")
-    if token:
-        req.add_header("Authorization", f"Bearer {token}")
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return resp.status == 200
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
+    for attempt in range(4):
+        req = urllib.request.Request(url)
+        req.add_header("Accept", "application/vnd.github+json")
+        req.add_header("X-GitHub-Api-Version", "2022-11-28")
+        if token:
+            req.add_header("Authorization", f"Bearer {token}")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.status == 200
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return False
+            try:
+                body = exc.read().decode("utf-8", "replace")
+            except Exception:  # noqa: BLE001
+                body = ""
+            delay = _rate_limit_delay(exc, body, attempt)
+            if delay is not None:
+                if attempt < 3:
+                    time.sleep(delay)
+                    continue
+                return False
+            if token and exc.code in (401, 403):
+                raise RuntimeError(
+                    f"GitHub authentication/authorization failed (HTTP {exc.code}) "
+                    f"checking parent for {repo}#{issue_number}"
+                ) from exc
+            # Conservatively treat per-issue transient errors as "no parent" without crashing.
             return False
-        if token and exc.code in (401, 403):
-            raise RuntimeError(
-                f"GitHub authentication/authorization failed (HTTP {exc.code}) "
-                f"checking parent for {repo}#{issue_number}"
-            ) from exc
-        # Conservatively treat per-issue transient errors as "no parent" without crashing.
-        return False
-    except Exception:  # noqa: BLE001
-        return False
+        except Exception:  # noqa: BLE001
+            return False
+    return False
 
 
 def has_parent(issue: dict, token: str | None) -> bool:
