@@ -23,6 +23,7 @@ the input/output shapes identical.
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -90,12 +91,16 @@ def _rate_limit_delay(
         return None
     if retry_after is not None:
         try:
-            return min(max(float(retry_after), 1.0), 60.0)
+            wait = float(retry_after)
+            if math.isfinite(wait):
+                return max(wait, 1.0)
         except ValueError:
             pass
     if remaining == "0" and reset_at is not None:
         try:
-            return min(max(float(reset_at) - time.time(), 1.0), 60.0)
+            reset_epoch = float(reset_at)
+            if math.isfinite(reset_epoch):
+                return max(reset_epoch - time.time() + 1.0, 1.0)
         except ValueError:
             pass
     return float(2 ** attempt * 5)
