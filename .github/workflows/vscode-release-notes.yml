@@ -11,12 +11,24 @@ on:
         required: false
         default: ''
 
+permissions:
+  contents: read
+  copilot-requests: write
+
 jobs:
   vscode-release-notes:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Create GitHub App installation token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.ISSUELENS_APP_ID }}
+          private-key: ${{ secrets.ISSUELENS_APP_PRIVATE_KEY }}
+          owner: microsoft
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -62,8 +74,9 @@ jobs:
           echo "Running with prompt for PRs closed between ${since_date} and ${until_date}"
           copilot --allow-all --no-custom-instructions --no-ask-user --log-level debug --log-dir ./copilot-logs --share=./copilot-session.md --prompt "$prompt" || true
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-          GH_TOKEN: ${{ secrets.GH_PAT }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           RECIPIENT_PM: ${{ secrets.RECIPIENT_PM }}
           MAILING_URL: ${{ secrets.MAILING_URL }}
 

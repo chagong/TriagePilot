@@ -103,7 +103,7 @@ Report the labeling decision with:
 
 The skill requires:
 
-1. **GITHUB_ACCESS_TOKEN** or **GITHUB_PAT** environment variable with `repo` scope
+1. **GITHUB_ACCESS_TOKEN**, **GITHUB_PAT**, **GH_TOKEN**, or **GITHUB_TOKEN** environment variable with issues write access
 2. **label-instructions.md** in target repository (optional but recommended)
 
 ## Fallback Behavior

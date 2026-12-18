@@ -1,4 +1,5 @@
 import importlib.util
+import os
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
@@ -54,6 +55,15 @@ class AddLabelsTests(unittest.TestCase):
             },
             json={"labels": ["priority: high"]},
         )
+
+    def test_get_github_token_falls_back_to_gh_token(self):
+        with patch.dict(os.environ, {"GH_TOKEN": "app-install-token"}, clear=True):
+            self.assertEqual("app-install-token", label_issue.get_github_token())
+
+    def test_get_github_token_raises_when_missing(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(ValueError):
+                label_issue.get_github_token()
 
 
 if __name__ == "__main__":

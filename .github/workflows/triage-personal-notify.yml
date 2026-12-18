@@ -35,12 +35,24 @@ env:
   TARGET_REPO: microsoft/copilot-intellij-feedback
   SCRIPTS_DIR: .github/scripts/triage
 
+permissions:
+  contents: read
+  copilot-requests: write
+
 jobs:
   sla-notify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Create GitHub App installation token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.ISSUELENS_APP_ID }}
+          private-key: ${{ secrets.ISSUELENS_APP_PRIVATE_KEY }}
+          owner: microsoft
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -63,7 +75,7 @@ jobs:
             --mode assignees \
             --output triage-results.json
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           IDS: ${{ secrets.IDS }}
 
       - name: Count issues
@@ -88,8 +100,9 @@ jobs:
             --share=./copilot-session.md \
             --prompt "$prompt"
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-          GH_TOKEN: ${{ secrets.GH_PAT }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
 
       - name: Run SLA evaluation over all issues
         if: ${{ steps.list.outputs.count > 0 }}
@@ -99,8 +112,8 @@ jobs:
             --output triage-results.json
           python -c "import json;d=json.load(open('triage-results.json'));print('Evaluated',len(d),'issue(s)')"
         env:
-          GH_TOKEN: ${{ secrets.GH_PAT }}
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
       # --- Stage 3: send personal notifications (no AI) ---
       - name: Send personal SLA notifications

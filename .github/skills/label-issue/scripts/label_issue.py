@@ -6,7 +6,7 @@ Usage:
     python label_issue.py <owner> <repo> <issue_number> <labels>
 
 Environment Variables:
-    GITHUB_ACCESS_TOKEN or GITHUB_PAT: GitHub personal access token with repo scope
+    GITHUB_ACCESS_TOKEN, GITHUB_PAT, GH_TOKEN, or GITHUB_TOKEN: GitHub token with issues write access
 """
 
 import os
@@ -17,10 +17,15 @@ import requests
 
 def get_github_token() -> str:
     """Get GitHub token from environment variables."""
-    token = os.environ.get("GITHUB_ACCESS_TOKEN") or os.environ.get("GITHUB_PAT")
+    token = (
+        os.environ.get("GITHUB_ACCESS_TOKEN")
+        or os.environ.get("GITHUB_PAT")
+        or os.environ.get("GH_TOKEN")
+        or os.environ.get("GITHUB_TOKEN")
+    )
     if not token:
         raise ValueError(
-            "GitHub token not found. Set GITHUB_ACCESS_TOKEN or GITHUB_PAT environment variable."
+            "GitHub token not found. Set GITHUB_ACCESS_TOKEN, GITHUB_PAT, GH_TOKEN, or GITHUB_TOKEN environment variable."
         )
     return token
 

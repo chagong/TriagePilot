@@ -5,12 +5,24 @@ on:
     - cron: '0 0 * * 1'  # Runs every Monday at 8:00 Shanghai Time (UTC+8)
   workflow_dispatch:
 
+permissions:
+  contents: read
+  copilot-requests: write
+
 jobs:
   review-report:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Create GitHub App installation token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.ISSUELENS_APP_ID }}
+          private-key: ${{ secrets.ISSUELENS_APP_PRIVATE_KEY }}
+          owner: microsoft
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -61,8 +73,9 @@ jobs:
           echo "Running with prompt: $prompt"
           copilot --allow-all --no-custom-instructions --no-ask-user --log-level debug --log-dir ./copilot-logs --share=./copilot-session.md --prompt "$prompt" || true
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-          GH_TOKEN: ${{ secrets.GH_PAT }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           REPORT_RECIPIENTS: ${{ secrets.REVIEW_REPORT_RECIPIENTS }}
           MAILING_URL: ${{ secrets.MAILING_URL }}
 

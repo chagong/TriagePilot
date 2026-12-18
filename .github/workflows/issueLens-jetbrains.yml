@@ -11,12 +11,24 @@ on:
         required: false
         default: true
 
+permissions:
+  contents: read
+  copilot-requests: write
+
 jobs:
   run-issuelens-jetbrains-copilot:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Create GitHub App installation token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.ISSUELENS_APP_ID }}
+          private-key: ${{ secrets.ISSUELENS_APP_PRIVATE_KEY }}
+          owner: microsoft
       
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -64,8 +76,9 @@ jobs:
             echo "ISSUELENS_PAYLOAD"
           } >> "$GITHUB_OUTPUT"
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-          GH_TOKEN: ${{ secrets.GH_PAT }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
 
 
       - name: Trigger Notification
