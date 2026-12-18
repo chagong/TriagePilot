@@ -21,14 +21,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Create GitHub App installation token
-        id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.ISSUELENS_APP_ID }}
-          private-key: ${{ secrets.ISSUELENS_APP_PRIVATE_KEY }}
-          owner: microsoft
       
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -87,8 +79,8 @@ jobs:
           } >> "$GITHUB_OUTPUT"
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 
       - name: Trigger Notification

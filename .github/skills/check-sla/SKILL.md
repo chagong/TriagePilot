@@ -215,7 +215,8 @@ Headers:
 
 - HTTP `200` → parent exists.
 - HTTP `404` → no parent.
-- Any other error → treat as "no parent" but do not crash.
+- HTTP `401` or `403` when a token is configured → abort with a non-zero exit code so expired or unauthorized credentials never produce false SLA violation reports.
+- Any other per-issue transient error → treat as "no parent" without crashing.
 
 A reference helper for ad-hoc checks is available at
 [scripts/get_parent_issue.py](scripts/get_parent_issue.py) (exit `0` parent

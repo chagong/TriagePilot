@@ -100,6 +100,9 @@ jobs:
           app-id: ${{ secrets.ISSUELENS_APP_ID }}
           private-key: ${{ secrets.ISSUELENS_APP_PRIVATE_KEY }}
           owner: microsoft
+          repositories: copilot-intellij-feedback
+          permission-issues: write
+          permission-contents: read
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4

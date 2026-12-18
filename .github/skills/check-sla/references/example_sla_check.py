@@ -74,7 +74,12 @@ def fetch_has_parent(repo: str, issue_number: int, token: str | None) -> bool:
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             return False
-        # Conservatively treat transient errors as "no parent" without crashing.
+        if token and exc.code in (401, 403):
+            raise RuntimeError(
+                f"GitHub authentication/authorization failed (HTTP {exc.code}) "
+                f"checking parent for {repo}#{issue_number}"
+            ) from exc
+        # Conservatively treat per-issue transient errors as "no parent" without crashing.
         return False
     except Exception:  # noqa: BLE001
         return False

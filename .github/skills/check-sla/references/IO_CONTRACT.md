@@ -82,7 +82,8 @@ Headers:
 
 - HTTP `200` → a parent exists.
 - HTTP `404` → no parent.
-- Any other error → treat as "no parent" but do not crash.
+- HTTP `401` or `403` when a token is configured → abort with a non-zero exit code (unrecoverable authentication/authorization error).
+- Any other per-issue transient error → treat as "no parent" but do not crash.
 
 Do **not** parse the issue body or use GraphQL for parent detection.
 
