@@ -90,7 +90,8 @@ temporary working directory. **Do not commit it** — it is regenerated every ru
 - Use [references/example_sla_check.py](references/example_sla_check.py) as the
   structural template. Keep its command-line interface, input parsing, output
   writing, the `has_parent` offline shortcut, the case-insensitive label-group
-  matching helpers, and the graceful per-issue error handling.
+  matching helpers, and its error handling (aborting on authenticated HTTP
+  `401`/`403` while degrading gracefully on per-issue transient errors).
 - Replace **only** the policy logic in `evaluate()` with exactly what the target
   repository's `.github/sla.md` specifies.
 - The script MUST conform to [references/IO_CONTRACT.md](references/IO_CONTRACT.md):
@@ -168,8 +169,10 @@ python <tmp>/sla_check.py --input issues.json --output scored.json
 array with `sla_status` / `days_open` / `sla_details` added. The output feeds
 directly into downstream steps (e.g. notifying assignees of `VIOLATION` issues).
 For SLA evaluation at scale the script needs a `GH_TOKEN` / `GITHUB_TOKEN` to
-resolve parent links via the GitHub API; a single per-issue API failure degrades
-gracefully for that issue rather than aborting the run.
+resolve parent links via the GitHub API; except for authenticated HTTP `401` /
+`403` authentication or authorization failures (which MUST abort with a non-zero
+exit code), a single per-issue transient API failure degrades gracefully for
+that issue rather than aborting the run.
 
 ## Default SLA Strategy
 

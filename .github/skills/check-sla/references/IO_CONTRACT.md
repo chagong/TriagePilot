@@ -26,8 +26,11 @@ API (e.g. parent-link detection). It MUST NOT crash if the token is missing —
 in that case it should treat un-determinable signals conservatively.
 
 The script MUST exit `0` on success and non-zero only on an unrecoverable error
-(e.g. malformed input file). A single per-issue API failure MUST NOT abort the
-whole run — degrade gracefully for that issue and continue.
+(e.g. malformed input file, or an authenticated HTTP `401`/`403` response from
+the GitHub API). Except for authenticated HTTP `401`/`403` authentication or
+authorization errors (which MUST abort the run immediately), a single per-issue
+transient API failure MUST NOT abort the whole run — degrade gracefully for that
+issue and continue.
 
 ## Input
 
