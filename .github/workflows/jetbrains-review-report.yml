@@ -5,6 +5,10 @@ on:
     - cron: '0 0 * * 1'  # Runs every Monday at 8:00 Shanghai Time (UTC+8)
   workflow_dispatch:
 
+permissions:
+  contents: read
+  copilot-requests: write
+
 jobs:
   review-report:
     runs-on: ubuntu-latest
@@ -61,8 +65,9 @@ jobs:
           echo "Running with prompt: $prompt"
           copilot --allow-all --no-custom-instructions --no-ask-user --log-level debug --log-dir ./copilot-logs --share=./copilot-session.md --prompt "$prompt" || true
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-          GH_TOKEN: ${{ secrets.GH_PAT }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPORT_RECIPIENTS: ${{ secrets.REVIEW_REPORT_RECIPIENTS }}
           MAILING_URL: ${{ secrets.MAILING_URL }}
 

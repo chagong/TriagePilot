@@ -27,6 +27,9 @@ env:
   TARGET_REPO: microsoft/copilot-intellij-feedback
   SCRIPTS_DIR: .github/scripts/triage
 
+permissions:
+  contents: read
+
 jobs:
   # -------------------------------------------------------------------------
   # Stage 1 — Fetch recently-updated issues (deterministic, no AI).
@@ -78,6 +81,9 @@ jobs:
     needs: prepare
     if: ${{ needs.prepare.outputs.count > 0 }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      copilot-requests: write
     strategy:
       fail-fast: false
       max-parallel: 5
@@ -86,6 +92,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Create GitHub App installation token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.ISSUELENS_APP_ID }}
+          private-key: ${{ secrets.ISSUELENS_APP_PRIVATE_KEY }}
+          owner: microsoft
+          repositories: copilot-intellij-feedback
+          permission-issues: write
+          permission-contents: read
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -106,8 +123,10 @@ jobs:
             --share=./copilot-session-${{ matrix.issue }}.md \
             --prompt "$prompt"
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-          GH_TOKEN: ${{ secrets.GH_PAT }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_ACCESS_TOKEN: ${{ steps.app-token.outputs.token }}
 
       - name: Upload logs
         if: always()

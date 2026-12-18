@@ -69,12 +69,12 @@ Composite GitHub Action that sends JSON payloads to external endpoints (Logic Ap
 
 ### GitHub Secrets
 
-Configure the following secrets in your repository:
+Configure the following secrets in your repository (Copilot CLI inference uses the built-in `GITHUB_TOKEN` with `copilot-requests: write` permission):
 
 | Secret | Description |
 |--------|-------------|
-| `PAT` | Personal Access Token for Copilot CLI |
-| `GH_PAT` | GitHub PAT with repo permissions (for labeling, etc.) |
+| `ISSUELENS_APP_ID` | GitHub App ID for minting short-lived installation access tokens |
+| `ISSUELENS_APP_PRIVATE_KEY` | GitHub App private key (PEM) for minting installation access tokens |
 | `NOTIFICATION_URL` | Teams notification Logic App URL |
 | `PERSONAL_NOTIFICATION_URL` | Personal notification Logic App URL |
 | `MAILING_URL` | Email sending Logic App URL |

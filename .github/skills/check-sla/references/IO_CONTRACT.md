@@ -26,8 +26,14 @@ API (e.g. parent-link detection). It MUST NOT crash if the token is missing —
 in that case it should treat un-determinable signals conservatively.
 
 The script MUST exit `0` on success and non-zero only on an unrecoverable error
-(e.g. malformed input file). A single per-issue API failure MUST NOT abort the
-whole run — degrade gracefully for that issue and continue.
+(e.g. malformed input file, or an authenticated HTTP `401` / non-rate-limit
+`403` authorization failure from the GitHub API). Rate-limit responses (HTTP
+`429`, or HTTP `403` with `Retry-After`, `X-RateLimit-Remaining: 0`, or a rate
+limit message in the body) MUST be retried with backoff rather than treated as
+authorization failures. Except for genuine authenticated HTTP `401`/`403`
+authentication or authorization errors (which MUST abort the run immediately), a
+single per-issue transient API failure MUST NOT abort the whole run — degrade
+gracefully for that issue and continue.
 
 ## Input
 
@@ -82,7 +88,9 @@ Headers:
 
 - HTTP `200` → a parent exists.
 - HTTP `404` → no parent.
-- Any other error → treat as "no parent" but do not crash.
+- HTTP `429`, or HTTP `403` indicating rate limiting (`Retry-After`, `X-RateLimit-Remaining: 0`, or `"rate limit"` in the response body) → retry with backoff; if retries are exhausted, degrade gracefully as "no parent" without crashing.
+- HTTP `401` or non-rate-limit HTTP `403` when a token is configured → abort with a non-zero exit code (unrecoverable authentication/authorization error).
+- Any other per-issue transient error → treat as "no parent" but do not crash.
 
 Do **not** parse the issue body or use GraphQL for parent detection.
 

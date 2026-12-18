@@ -33,6 +33,10 @@ env:
   SCRIPTS_DIR: .github/scripts/triage
   SKILL_DIR: .github/skills/check-sla
 
+permissions:
+  contents: read
+  copilot-requests: write
+
 jobs:
   report:
     runs-on: ubuntu-latest
@@ -81,8 +85,21 @@ jobs:
             --share=./copilot-session.md \
             --prompt "$prompt"
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-          GH_TOKEN: ${{ secrets.GH_PAT }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create GitHub App installation token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.ISSUELENS_APP_ID }}
+          private-key: ${{ secrets.ISSUELENS_APP_PRIVATE_KEY }}
+          owner: microsoft
+          repositories: |
+            copilot-intellij-feedback
+            copilot-intellij
+          permission-issues: read
 
       - name: Run SLA evaluation over all issues
         run: |
@@ -91,8 +108,8 @@ jobs:
             --output triage-results.json
           python -c "import json;d=json.load(open('triage-results.json'));print('Evaluated',len(d),'issue(s)')"
         env:
-          GH_TOKEN: ${{ secrets.GH_PAT }}
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
       - name: Render chart report
         run: |

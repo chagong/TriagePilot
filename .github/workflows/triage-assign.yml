@@ -25,6 +25,9 @@ env:
   TARGET_REPO: microsoft/copilot-intellij-feedback
   SCRIPTS_DIR: .github/scripts/triage
 
+permissions:
+  contents: read
+
 jobs:
   # -------------------------------------------------------------------------
   # Stage 1 - Fetch recently-updated issues and retain unassigned ones.
@@ -73,6 +76,9 @@ jobs:
     needs: prepare
     if: ${{ needs.prepare.outputs.count > 0 }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      copilot-requests: write
     strategy:
       fail-fast: false
       max-parallel: 5
@@ -81,6 +87,29 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Create feedback repository token
+        id: feedback-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.ISSUELENS_APP_ID }}
+          private-key: ${{ secrets.ISSUELENS_APP_PRIVATE_KEY }}
+          owner: microsoft
+          repositories: copilot-intellij-feedback
+          permission-issues: write
+          permission-contents: read
+
+      - name: Create internal issues read-only token
+        id: internal-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.ISSUELENS_APP_ID }}
+          private-key: ${{ secrets.ISSUELENS_APP_PRIVATE_KEY }}
+          owner: microsoft
+          repositories: |
+            copilot-intellij-feedback
+            copilot-intellij
+          permission-issues: read
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -94,15 +123,18 @@ jobs:
         run: |
           prompt="Use the 'assign-issue' skill to process GitHub issue #${{ matrix.issue }} in the repository $TARGET_REPO.
 
-          Read and follow the assignment instructions from .github/issuelens/assignment.md in $TARGET_REPO. Re-check that the feedback issue has no assignees before taking action. If it is still unassigned and has a linked issue in microsoft/copilot-intellij, assign the feedback issue to the same assignees as that internal issue. If it already has an assignee, has no linked internal issue, or the internal issue has no assignees, leave it unchanged. Do not remove existing assignees. Keep shell commands simple and avoid command substitution, jq string interpolation, and heredocs."
+          Read and follow the assignment instructions from .github/issuelens/assignment.md in $TARGET_REPO. Re-check that the feedback issue has no assignees before taking action. If it is still unassigned and has a linked issue in microsoft/copilot-intellij, run the gh CLI with GH_TOKEN=\$INTERNAL_GH_TOKEN (read-only issues access) to read that internal issue or parent link, and assign the feedback issue to the same assignees using the default feedback-scoped token. If it already has an assignee, has no linked internal issue, or the internal issue has no assignees, leave it unchanged. Do not remove existing assignees. Keep shell commands simple and avoid command substitution, jq string interpolation, and heredocs."
 
           copilot --allow-all --enable-all-github-mcp-tools --no-custom-instructions --no-ask-user \
             --log-level debug --log-dir ./copilot-logs \
             --share=./copilot-session-${{ matrix.issue }}.md \
             --prompt "$prompt"
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-          GH_TOKEN: ${{ secrets.GH_PAT }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.feedback-token.outputs.token }}
+          GH_TOKEN: ${{ steps.feedback-token.outputs.token }}
+          GITHUB_ACCESS_TOKEN: ${{ steps.feedback-token.outputs.token }}
+          INTERNAL_GH_TOKEN: ${{ steps.internal-token.outputs.token }}
 
       - name: Upload logs
         if: always()
